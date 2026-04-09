@@ -1,0 +1,30 @@
+# Environment variables (มีข้อมูลสำคัญ เช่น passwords)
+.env
+
+# Docker volumes data
+*_data/
+
+# Backup files
+backup/
+*.tar.gz
+*.zip
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
