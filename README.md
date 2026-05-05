@@ -4,9 +4,10 @@ Graylog log management system with OpenSearch and MongoDB running on Docker.
 
 ## Stack
 
-- **Graylog** 6.1 - Log management and analysis
-- **OpenSearch** 2.11.0 - Search engine (12GB RAM)
-- **MongoDB** 6.0 - Metadata storage
+- **Graylog** 7.0.6 - Log management and analysis (upgraded from 6.1)
+- **OpenSearch** 2.11.0 - Search engine (2GB RAM)
+- **MongoDB** 7.0 - Metadata storage (upgraded from 6.0, required by Graylog 7.0)
+- **Timezone** - Asia/Bangkok (UTC+7)
 
 ## Requirements
 
@@ -23,6 +24,9 @@ Graylog log management system with OpenSearch and MongoDB running on Docker.
 # Set kernel parameter for OpenSearch
 sudo sysctl -w vm.max_map_count=262144
 echo 'vm.max_map_count=262144' | sudo tee -a /etc/sysctl.conf
+
+# Set timezone to Asia/Bangkok (UTC+7)
+sudo timedatectl set-timezone Asia/Bangkok
 
 # Add user to docker group (optional)
 sudo usermod -aG docker $USER
@@ -87,15 +91,30 @@ docker compose down -v
 
 ## Configuration
 
+### Timezone
+
+All services use `Asia/Bangkok (UTC+7)` via `TZ=Asia/Bangkok` environment variable set in `docker-compose.yml`. The host system timezone is also set to `Asia/Bangkok`.
+
+To verify:
+```bash
+# Host
+timedatectl
+
+# Containers
+docker exec graylog-docker-graylog-1 date
+docker exec graylog-docker-mongodb-1 date
+docker exec graylog-docker-opensearch-1 date
+```
+
 ### Adjust RAM Allocation
 
 Edit `docker-compose.yml`:
 
 ```yaml
-# OpenSearch (default: 12GB)
-- "OPENSEARCH_JAVA_OPTS=-Xms4g -Xmx4g"
+# OpenSearch (current: 2GB)
+- "OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g"
 
-# Graylog (default: 4GB)
+# Graylog (current: 2GB)
 - GRAYLOG_SERVER_JAVA_OPTS=-Xms2g -Xmx2g
 ```
 

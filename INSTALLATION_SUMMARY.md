@@ -26,19 +26,21 @@
 ### 3. OpenSearch
 - **Image**: `opensearchproject/opensearch:2.11.0`
 - **การใช้งาน**: Search engine สำหรับค้นหา logs
-- **RAM จอง**: 12GB (Xms12g, Xmx12g)
+- **RAM จอง**: 2GB (Xms2g, Xmx2g) — ปรับลดจาก 12GB เพื่อรองรับระบบ RAM 8GB
 - **Port**: 9200, 9300, 9600, 9650 (internal)
 - **Volume**: `os_data:/usr/share/opensearch/data`
 - **การตั้งค่า**:
+  - `TZ=Asia/Bangkok` (UTC+7)
   - `discovery.type=single-node`
   - `plugins.security.disabled=true` (ปิด SSL เพื่อใช้ HTTP)
   - `vm.max_map_count=262144`
 
 ### 4. Graylog
 - **Image**: `graylog/graylog:6.1`
-- **RAM จอง**: 4GB (Xms4g, Xmx4g)
+- **RAM จอง**: 2GB (Xms2g, Xmx2g) — ปรับลดจาก 4GB
 - **Web UI Port**: 9000
 - **Volume**: `graylog_data:/usr/share/graylog/data`
+- **Timezone**: `TZ=Asia/Bangkok` (UTC+7)
 
 ## Ports ที่เปิดใช้งาน
 
@@ -143,11 +145,15 @@ newgrp docker
 ## ข้อกำหนดระบบ
 
 ### RAM Requirements
-- **MongoDB**: ~1GB
-- **OpenSearch**: 12GB
-- **Graylog**: 4GB
+- **MongoDB**: ~100 MB
+- **OpenSearch**: 2GB (ปรับลดจาก 12GB)
+- **Graylog**: 2GB (ปรับลดจาก 4GB)
 - **ระบบปฏิบัติการ**: ~2GB
-- **รวมทั้งหมด**: ~19GB ขึ้นไป
+- **รวมทั้งหมด**: ~6-7GB (ใช้จริง ~3.7GB)
+
+### Timezone
+- **Host**: Asia/Bangkok (UTC+7)
+- **Containers**: TZ=Asia/Bangkok (ตั้งค่าใน docker-compose.yml ทุก service)
 
 ### Disk Space
 - ขึ้นอยู่กับปริมาณ logs ที่เก็บ
@@ -269,7 +275,18 @@ sudo ufw allow 9000/tcp
 แก้ไขค่า RAM ใน `docker-compose.yml`:
 ```yaml
 environment:
-  - "OPENSEARCH_JAVA_OPTS=-Xms4g -Xmx4g"  # ลดจาก 12GB เป็น 4GB
+  - "OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g"  # ปัจจุบันใช้ 2GB (ปรับลดจาก 12GB)
+```
+
+### ตรวจสอบ Timezone ของ Containers
+```bash
+# ตรวจสอบทุก container ว่าใช้ Asia/Bangkok
+docker exec graylog-docker-graylog-1 date
+docker exec graylog-docker-mongodb-1 date
+docker exec graylog-docker-opensearch-1 date
+
+# ตรวจสอบ host
+timedatectl
 ```
 
 ## ไฟล์สำคัญ

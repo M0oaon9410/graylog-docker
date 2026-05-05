@@ -1,15 +1,19 @@
-version: '3.8'
 services:
   mongodb:
-    image: mongo:6.0
+    image: mongo:7.0
+    environment:
+      - TZ=Asia/Bangkok
     volumes:
       - mongodb_data:/data/db
+    networks:
+      - graylog_net
     restart: always
 
   opensearch:
     image: opensearchproject/opensearch:2.11.0
     environment:
-      - "OPENSEARCH_JAVA_OPTS=-Xms12g -Xmx12g" # จอง RAM 12GB สำหรับ Search Engine
+      - TZ=Asia/Bangkok
+      - "OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g" # จอง RAM 2GB สำหรับ Search Engine (ปรับจาก 12GB)
       - "bootstrap.memory_lock=true"
       - "discovery.type=single-node"
       - "OPENSEARCH_INITIAL_ADMIN_PASSWORD=ComplexPassword123!" # รหัสผ่านภายใน
@@ -23,21 +27,24 @@ services:
         hard: 65536
     volumes:
       - os_data:/usr/share/opensearch/data
+    networks:
+      - graylog_net
     restart: always
 
   graylog:
-    image: graylog/graylog:6.1
+    image: graylog/graylog:7.0.6
     depends_on:
       - mongodb
       - opensearch
     environment:
+      - TZ=Asia/Bangkok
       - GRAYLOG_NODE_ID_FILE=/usr/share/graylog/data/config/node-id
       - GRAYLOG_PASSWORD_SECRET=${GRAYLOG_PASSWORD_SECRET}
       - GRAYLOG_ROOT_PASSWORD_SHA2=${GRAYLOG_ROOT_PASSWORD_SHA2}
       - GRAYLOG_HTTP_BIND_ADDRESS=0.0.0.0:9000
       - GRAYLOG_ELASTICSEARCH_HOSTS=http://opensearch:9200
       - GRAYLOG_MONGODB_URI=mongodb://mongodb:27017/graylog
-      - GRAYLOG_SERVER_JAVA_OPTS=-Xms4g -Xmx4g # จอง RAM 4GB สำหรับ Graylog Logic
+      - GRAYLOG_SERVER_JAVA_OPTS=-Xms2g -Xmx2g # จอง RAM 2GB สำหรับ Graylog Logic (ปรับจาก 4GB)
     ports:
       - "9000:9000"       # Web UI
       - "12201:12201/udp" # GELF สำหรับ Linux
@@ -45,7 +52,18 @@ services:
       - "1514:1514/udp"   # Syslog
     volumes:
       - graylog_data:/usr/share/graylog/data
+    networks:
+      - graylog_net
     restart: always
+
+networks:
+  graylog_net:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.100.0.0/24
+          gateway: 10.100.0.1
 
 volumes:
   mongodb_data:
