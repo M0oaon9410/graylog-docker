@@ -13,7 +13,7 @@ services:
     image: opensearchproject/opensearch:2.11.0
     environment:
       - TZ=Asia/Bangkok
-      - "OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g" # จอง RAM 2GB สำหรับ Search Engine (ปรับจาก 12GB)
+      - "OPENSEARCH_JAVA_OPTS=-Xms5g -Xmx5g" # จอง RAM 5GB สำหรับ Search Engine (เพิ่มจาก 2GB)
       - "bootstrap.memory_lock=true"
       - "discovery.type=single-node"
       - "OPENSEARCH_INITIAL_ADMIN_PASSWORD=ComplexPassword123!" # รหัสผ่านภายใน
@@ -44,7 +44,7 @@ services:
       - GRAYLOG_HTTP_BIND_ADDRESS=0.0.0.0:9000
       - GRAYLOG_ELASTICSEARCH_HOSTS=http://opensearch:9200
       - GRAYLOG_MONGODB_URI=mongodb://mongodb:27017/graylog
-      - GRAYLOG_SERVER_JAVA_OPTS=-Xms2g -Xmx2g # จอง RAM 2GB สำหรับ Graylog Logic (ปรับจาก 4GB)
+      - GRAYLOG_SERVER_JAVA_OPTS=-Xms3g -Xmx3g # จอง RAM 3GB สำหรับ Graylog Logic (เพิ่มจาก 2GB)
     ports:
       - "9000:9000"       # Web UI
       - "12201:12201/udp" # GELF สำหรับ Linux
@@ -55,7 +55,16 @@ services:
     networks:
       - graylog_net
     restart: always
-
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.11.0
+    container_name: graylog-docker-dashboards-1
+    ports:
+      - "5601:5601"
+    environment:
+      - 'OPENSEARCH_HOSTS=["http://graylog-docker-opensearch-1:9200"]'
+      - "DISABLE_SECURITY_DASHBOARDS_PLUGIN=true" # ปิดระบบกรอกรหัสผ่านชั่วคราวเพื่อให้เข้าใช้งานได้ง่าย (ถ้า OpenSearch ของคุณไม่ได้เปิดไว้)
+    networks:
+      - graylog_net # หรือชื่อ network เดิมที่ graylog กับ opensearch ใช้ร่วมกัน
 networks:
   graylog_net:
     driver: bridge
@@ -69,3 +78,4 @@ volumes:
   mongodb_data:
   os_data:
   graylog_data:
+ 

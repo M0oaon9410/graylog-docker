@@ -3,9 +3,11 @@
 ## ข้อมูลระบบ
 
 - **วันที่ติดตั้ง**: 9 เมษายน 2026 เวลา 15:28 น. (เวลาไทย UTC+7)
+- **อัพเดทล่าสุด**: 17 กรกฎาคม 2026 - เพิ่ม RAM และปรับ retention
 - **เซิร์ฟเวอร์**: graylog (192.168.179.138)
-- **OS**: Ubuntu 24.04 (Linux 6.8.0-107-generic)
-- **Path**: `/home/ifnsec/graylog-docker/`
+- **OS**: Ubuntu 24.04 (Linux 6.8.0-110-generic)
+- **RAM**: 16 GB (อัพเกรดจาก 8GB)
+- **Path**: `/home/gray/graylog-docker/`
 
 ## สถานะการติดตั้ง
 
@@ -26,7 +28,7 @@
 ### 3. OpenSearch
 - **Image**: `opensearchproject/opensearch:2.11.0`
 - **การใช้งาน**: Search engine สำหรับค้นหา logs
-- **RAM จอง**: 2GB (Xms2g, Xmx2g) — ปรับลดจาก 12GB เพื่อรองรับระบบ RAM 8GB
+- **RAM จอง**: 5GB (Xms5g, Xmx5g) — ปรับเพิ่มจาก 2GB เพื่อรองรับระบบ RAM 16GB
 - **Port**: 9200, 9300, 9600, 9650 (internal)
 - **Volume**: `os_data:/usr/share/opensearch/data`
 - **การตั้งค่า**:
@@ -36,11 +38,12 @@
   - `vm.max_map_count=262144`
 
 ### 4. Graylog
-- **Image**: `graylog/graylog:6.1`
-- **RAM จอง**: 2GB (Xms2g, Xmx2g) — ปรับลดจาก 4GB
+- **Image**: `graylog/graylog:7.0.6`
+- **RAM จอง**: 3GB (Xms3g, Xmx3g) — ปรับเพิ่มจาก 2GB
 - **Web UI Port**: 9000
 - **Volume**: `graylog_data:/usr/share/graylog/data`
 - **Timezone**: `TZ=Asia/Bangkok` (UTC+7)
+- **Data Retention**: 100 วัน (ตาม พรบ. 90 วัน + buffer 10 วัน)
 
 ## Ports ที่เปิดใช้งาน
 
@@ -144,12 +147,20 @@ newgrp docker
 
 ## ข้อกำหนดระบบ
 
-### RAM Requirements
-- **MongoDB**: ~100 MB
-- **OpenSearch**: 2GB (ปรับลดจาก 12GB)
-- **Graylog**: 2GB (ปรับลดจาก 4GB)
-- **ระบบปฏิบัติการ**: ~2GB
-- **รวมทั้งหมด**: ~6-7GB (ใช้จริง ~3.7GB)
+### RAM Requirements (Updated: Jul 17, 2026)
+- **MongoDB**: ~200 MB
+- **OpenSearch**: 5GB (ปรับเพิ่มจาก 2GB)
+- **Graylog**: 3GB (ปรับเพิ่มจาก 2GB)
+- **ระบบปฏิบัติการ**: ~4GB
+- **รวมทั้งหมด**: ~12-13GB (จาก 16GB ที่มี)
+- **ใช้จริง**: ~8-9GB (51-56%)
+
+### Data Retention & Storage
+- **Retention**: 100 วัน (100 indices max)
+- **Current**: 93 indices (~93 วัน)
+- **Storage**: ~700GB สำหรับ 93 วัน
+- **Disk Total**: 2TB (35% ใช้งาน)
+- **เหตุผล**: ตาม พรบ. ต้องเก็บ 90 วัน + buffer 10 วัน
 
 ### Timezone
 - **Host**: Asia/Bangkok (UTC+7)
@@ -275,8 +286,10 @@ sudo ufw allow 9000/tcp
 แก้ไขค่า RAM ใน `docker-compose.yml`:
 ```yaml
 environment:
-  - "OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g"  # ปัจจุบันใช้ 2GB (ปรับลดจาก 12GB)
+  - "OPENSEARCH_JAVA_OPTS=-Xms5g -Xmx5g"  # ปัจจุบันใช้ 5GB (เหมาะสำหรับ RAM 16GB)
 ```
+
+**หมายเหตุ**: ถ้าระบบมี RAM น้อยกว่า 16GB ให้ลดค่านี้ลงเหลือ 2-3GB
 
 ### ตรวจสอบ Timezone ของ Containers
 ```bash

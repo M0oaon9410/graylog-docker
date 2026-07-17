@@ -14,17 +14,43 @@
 ## 📊 สถานะปัจจุบัน
 
 ```
-✅ MongoDB 7.0.32  - Running (210 MB RAM) ⬆️ upgraded
-✅ OpenSearch 2.11 - Running (2.9 GB RAM, status: green)
-✅ Graylog 7.0.6   - Healthy (2.0 GB RAM, codename: Noir) ⬆️ upgraded
+✅ MongoDB 7.0    - Running (200 MB RAM)
+✅ OpenSearch 2.11 - Running (5 GB RAM, status: green) ⚡ optimized
+✅ Graylog 7.0.6  - Healthy (3 GB RAM, codename: Noir) ⚡ optimized
 
-Total RAM Usage: ~5.1 GB / 7.7 GB (66%)
+Total System RAM: 16 GB
+RAM Usage: ~8.2 GB / 16 GB (51%)
 Timezone: Asia/Bangkok (UTC+7) ✅
-Last Upgrade: 5 พฤษภาคม 2026
+Last Update: 17 กรกฎาคม 2026
 ```
 
-> **🔄 อัพเกรดล่าสุด:** Graylog 6.1 → 7.0.6 และ MongoDB 6.0 → 7.0  
-> ดูรายละเอียดเพิ่มเติมที่ [UPGRADE_LOG.md](./UPGRADE_LOG.md)
+> **⚡ ปรับปรุงล่าสุด:** เพิ่ม RAM เป็น 16GB และปรับ allocation ให้เหมาะสม  
+> - OpenSearch: 2GB → 5GB  
+> - Graylog: 2GB → 3GB  
+> - Data Retention: 95 days → 100 days (ตาม พรบ. 90 วัน + buffer)
+
+---
+
+## 📦 Data Retention & Storage
+
+**การตั้งค่าปัจจุบัน:**
+```
+📅 Retention: 100 วัน (100 indices max)
+📋 เหตุผล: ตาม พรบ. ต้องเก็บ 90 วัน + buffer 10 วัน
+🔄 Rotation: หมุนทุกวัน (1 index/วัน)
+📊 Indices ปัจจุบัน: 93 indices (93 วัน)
+💾 พื้นที่ใช้: ~700 GB สำหรับ 93 วัน
+💿 Disk ว่าง: 664GB / 2TB (35% ใช้งาน)
+```
+
+**ตรวจสอบ Retention:**
+```bash
+# ดู indices ทั้งหมด
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_cat/indices/graylog_*?v" | head -20
+
+# นับจำนวน indices
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_cat/indices/graylog_*" | wc -l
+```
 
 ---
 

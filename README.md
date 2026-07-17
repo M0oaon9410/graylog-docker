@@ -4,17 +4,28 @@ Graylog log management system with OpenSearch and MongoDB running on Docker.
 
 ## Stack
 
-- **Graylog** 7.0.6 - Log management and analysis (upgraded from 6.1)
-- **OpenSearch** 2.11.0 - Search engine (2GB RAM)
-- **MongoDB** 7.0 - Metadata storage (upgraded from 6.0, required by Graylog 7.0)
+- **Graylog** 7.0.6 - Log management and analysis (3GB RAM allocated)
+- **OpenSearch** 2.11.0 - Search engine (5GB RAM allocated)
+- **MongoDB** 7.0 - Metadata storage (~200MB RAM)
 - **Timezone** - Asia/Bangkok (UTC+7)
 
 ## Requirements
 
 - Docker & Docker Compose
-- Minimum 16GB RAM
-- 100GB+ disk space
+- **16GB RAM** (recommended for production)
+- 100GB+ disk space (currently using ~700GB for 93 days of logs)
 - Linux kernel with `vm.max_map_count=262144`
+
+## Current System Status (Updated: Jul 17, 2026)
+
+```
+✅ System RAM: 16GB
+✅ OpenSearch: 5GB RAM (healthy, cluster: GREEN)
+✅ Graylog: 3GB RAM (healthy)
+✅ MongoDB: ~200MB RAM (healthy)
+✅ Data Retention: 100 days (93 indices currently)
+✅ Disk Usage: 664GB / 2TB (35%)
+```
 
 ## Quick Start
 
@@ -108,14 +119,38 @@ docker exec graylog-docker-opensearch-1 date
 
 ### Adjust RAM Allocation
 
+Current configuration (Updated: Jul 17, 2026):
+
 Edit `docker-compose.yml`:
 
 ```yaml
-# OpenSearch (current: 2GB)
-- "OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g"
+# OpenSearch (current: 5GB - optimized for 16GB system)
+- "OPENSEARCH_JAVA_OPTS=-Xms5g -Xmx5g"
 
-# Graylog (current: 2GB)
-- GRAYLOG_SERVER_JAVA_OPTS=-Xms2g -Xmx2g
+# Graylog (current: 3GB - optimized for 16GB system)
+- GRAYLOG_SERVER_JAVA_OPTS=-Xms3g -Xmx3g
+```
+
+**Note**: These values are optimized for a 16GB RAM system with 100 days of data retention.
+
+### Data Retention Settings
+
+Current retention configuration (Updated: Jul 17, 2026):
+
+- **Retention Period**: 100 days (max 100 indices)
+- **Rotation**: Daily (1 index per day)
+- **Current Indices**: 93 indices (~93 days of logs)
+- **Storage Used**: ~700GB for 93 days
+- **Compliance**: Meets 90-day legal requirement (พรบ.) with 10-day buffer
+
+To change retention settings via API:
+
+```bash
+# Check current retention
+curl -s -u admin:admin "http://localhost:9000/api/system/indices/index_sets" | python3 -m json.tool
+
+# Current indices count
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_cat/indices/graylog_*" | wc -l
 ```
 
 ### Setup Inputs
