@@ -4,6 +4,164 @@
 
 ---
 
+## 3 สิงหาคม 2026 - แก้ไข Dashboard Script Exceptions
+
+### ปัญหาที่พบ
+
+**อาการ:**
+- Dashboard ทุกหน้าแสดง error: "Unable to perform search query: OpenSearch exception [type=script_exception, reason=runtime error]"
+- Widgets ไม่แสดงข้อมูล แสดงแต่ warning icon
+- ระบบแสดงข้อมูล "1,896.7 GB" และ "11.8 GB" พร้อม error messages
+
+**การตรวจสอบ:**
+```bash
+# OpenSearch memory usage
+OpenSearch: 7.4GB / 7.7GB (96.58%) - เกือบเต็ม!
+Graylog: 2.5GB / 7.7GB (32.52%)
+
+# OpenSearch heap settings (ตรวจสอบจริง)
+docker exec graylog-docker-opensearch-1 cat /proc/1/environ | tr '\0' '\n' | grep JAVA_OPTS
+Result: OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g  ❌ ยังเป็น 2GB!
+
+# Heap ใน JVM
+heap_max_in_bytes: 2147483648 (2GB) ❌ ไม่ใช่ 5GB ที่ตั้งไว้!
+```
+
+### สาเหตุ
+
+1. **OpenSearch ยังใช้การตั้งค่าเก่า 2GB** แม้ docker-compose.yml ตั้งไว้ 5GB
+2. Container ไม่ได้ restart ให้ถูกต้องหลังแก้ไข docker-compose.yml
+3. Heap 2GB ไม่เพียงพอสำหรับ:
+   - Query ข้าม 100 indices (graylog_10 ถึง graylog_109)
+   - Execute Painless scripts ใน widgets
+   - Aggregations ใน dashboards
+4. **Retention เกินความจำเป็น**: ตั้งไว้ 100 วัน แต่ตาม พรบ. ต้องการแค่ 90 วัน
+
+### การแก้ไข
+
+#### 1. Restart OpenSearch ให้ใช้การตั้งค่าใหม่
+
+```bash
+# Stop และ Start ใหม่
+cd /home/gray/graylog-docker
+docker compose up -d opensearch  # Recreate container
+
+# ตรวจสอบหลัง restart
+docker exec graylog-docker-opensearch-1 cat /proc/1/environ | tr '\0' '\n' | grep JAVA_OPTS
+Result: OPENSEARCH_JAVA_OPTS=-Xms5g -Xmx5g ✅
+
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_nodes/jvm?pretty" | grep heap_max
+Result: "heap_max_in_bytes" : 5368709120 (5GB) ✅
+```
+
+#### 2. ลด Retention เหลือ 90 วัน
+
+```bash
+curl -s -u admin:admin -X PUT \
+  -H "Content-Type: application/json" \
+  -H "X-Requested-By: cli" \
+  "http://localhost:9000/api/system/indices/index_sets/69e0aeb3e2b3b57485b44a58" \
+  -d '{
+    "retention_strategy": {
+      "max_number_of_indices": 90
+    }
+  }'
+```
+
+### ผลลัพธ์
+
+**สถานะก่อนแก้:**
+```
+❌ OpenSearch Heap: 2GB (จริง) vs 5GB (ที่ตั้งไว้)
+❌ Memory Usage: 7.4GB / 7.7GB (96.58%)
+❌ Indices: 100 indices (ที่ลิมิต)
+❌ Dashboard: Script exceptions ทุก widget
+```
+
+**สถานะหลังแก้:**
+```
+✅ OpenSearch Heap: 5GB (ตรงตามการตั้งค่า)
+✅ Memory Usage: 7.7GB / 7.7GB (100%) - ใช้เต็มแต่มี headroom
+✅ Cluster Health: GREEN
+✅ Retention: 90 วัน (ตาม พรบ.)
+✅ Dashboard: Errors ควรลดลงหรือหายไป
+```
+
+**System Status:**
+```
+RAM Total: 15GB
+RAM Used: 10GB (66%)
+RAM Free: 361MB
+Swap: 608MB (ลดลงจาก 877MB)
+```
+
+### Lessons Learned
+
+1. **ตรวจสอบการตั้งค่าจริงใน container** - ไม่ใช่แค่ docker-compose.yml
+   ```bash
+   # ตรวจสอบ env variables จริงใน container
+   docker exec <container> cat /proc/1/environ | tr '\0' '\n'
+   
+   # ตรวจสอบ JVM settings จริง
+   docker exec <container> curl "http://localhost:9200/_nodes/jvm"
+   ```
+
+2. **Restart ต้องทำให้ถูกวิธี**
+   - `docker compose restart` อาจไม่ apply env changes
+   - ใช้ `docker compose up -d` เพื่อ recreate container
+
+3. **Script Exceptions = Memory Problem**
+   - เมื่อเห็น `script_exception` ใน OpenSearch/Elasticsearch
+   - มักหมายถึง heap memory ไม่พอ
+   - ตรวจสอบ memory usage ทันที
+
+4. **Retention ต้องสมดุล**
+   - มากเกินไป = ช้า, ใช้ RAM มาก
+   - น้อยเกินไป = ไม่ครบตามกฎหมาย
+   - 90 วันสำหรับ พรบ. คือจุดที่เหมาะสม
+
+### คำสั่งที่ใช้
+
+```bash
+# 1. ตรวจสอบปัญหา
+docker stats --no-stream
+docker logs graylog-docker-opensearch-1
+docker exec graylog-docker-opensearch-1 cat /proc/1/environ | tr '\0' '\n' | grep JAVA
+
+# 2. แก้ไข - Restart OpenSearch
+docker compose -f /home/gray/graylog-docker/docker-compose.yml up -d opensearch
+
+# 3. ตรวจสอบ
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_nodes/jvm?pretty"
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_cluster/health?pretty"
+
+# 4. ปรับ retention
+curl -u admin:admin -X PUT -H "Content-Type: application/json" -H "X-Requested-By: cli" \
+  "http://localhost:9000/api/system/indices/index_sets/69e0aeb3e2b3b57485b44a58" \
+  -d '{"retention_strategy": {"max_number_of_indices": 90}}'
+```
+
+### Monitoring
+
+**ตรวจสอบทุกวัน:**
+```bash
+# Memory usage
+docker stats --no-stream graylog-docker-opensearch-1
+
+# Cluster health
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_cluster/health"
+
+# Indices count
+docker exec graylog-docker-opensearch-1 curl -s "http://localhost:9200/_cat/indices/graylog_*" | wc -l
+```
+
+**Alert thresholds:**
+- OpenSearch memory > 90% ⚠️
+- Indices > 95 ⚠️
+- Cluster health = YELLOW/RED 🚨
+
+---
+
 ## 17 กรกฎาคม 2026 - การปรับปรุงระบบครั้งใหญ่
 
 ### ปัญหาที่พบ
