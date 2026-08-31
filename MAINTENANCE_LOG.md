@@ -4,6 +4,157 @@
 
 ---
 
+## 31 สิงหาคม 2026 - Upgrade Graylog 7.0.6 → 7.1.8
+
+### การอัพเกรด
+
+**Upgrade path:**
+```
+Graylog: 7.0.6 → 7.1.8 (Latest stable)
+OpenSearch: 2.11.0 (no change)
+MongoDB: 7.0.32 (no change)
+```
+
+### สาเหตุการ Upgrade
+
+1. **Security patches** - Netty 4.2.17 security updates
+2. **Support timeline** - 7.0 series จะหมดซัพพอร์ตพฤศจิกายน 2026
+3. **Bug fixes** - มี bug fixes และปรับปรุงหลายอย่างใน 7.1 series
+4. **Latest stable** - 7.1.8 คือ latest stable release ณ สิงหาคม 2026
+
+### ขั้นตอนการ Upgrade
+
+```bash
+# 1. Backup configuration
+mkdir -p backup/pre-upgrade-20260831_131942
+cp docker-compose.yml .env backup/pre-upgrade-20260831_131942/
+
+# 2. Update docker-compose.yml
+# image: graylog/graylog:7.0.6 → graylog/graylog:7.1.8
+
+# 3. Pull new image
+docker pull graylog/graylog:7.1.8
+
+# 4. Stop and restart Graylog
+docker compose stop graylog
+docker compose up -d graylog
+
+# 5. Wait for startup (60 seconds)
+# 6. Verify version
+curl -u admin:admin "http://localhost:9000/api/system"
+```
+
+### ผลลัพธ์
+
+**สถานะก่อน Upgrade:**
+```
+Graylog: 7.0.6 (Noir)
+Status: Healthy
+Uptime: 10 days
+```
+
+**สถานะหลัง Upgrade:**
+```
+✅ Graylog: 7.1.8+c7d1072 (Noir)
+✅ Status: Healthy
+✅ OpenSearch: GREEN (98 shards active)
+✅ MongoDB: Connected (7.0.32)
+✅ API: Responding normally
+✅ Memory: 1.79GB / 15.67GB (11%)
+✅ All inputs: Working
+```
+
+### New Features in 7.1.8
+
+**Major improvements from 7.0.6 → 7.1.8:**
+- Cloud Trail input improvements with setup wizard
+- Improved Inputs Overview Page with pagination
+- JSON arrays support in GELF/Raw HTTP inputs
+- Secondary authorization token support
+- Reorderable columns in entity tables
+- Dynamic shard sizing based on memory
+- Better UI/UX improvements
+- Multiple security fixes
+
+### Issues & Resolution
+
+**No issues encountered** - Upgrade เป็นไปอย่างราบรื่น:
+- Container startup: ~40 seconds
+- OpenSearch reconnection: Normal
+- MongoDB connection: Normal
+- All streams/inputs: Working
+- Dashboards: Loading normally
+
+### Downtime
+
+```
+Total downtime: ~2 minutes
+- Stop Graylog: ~5 seconds
+- Image pull: ~60 seconds
+- Container startup: ~40 seconds
+- Health check: ~15 seconds
+```
+
+### Verification Tests
+
+✅ Web UI accessible: http://localhost:9000
+✅ API responding: GET /api/system
+✅ OpenSearch connection: Active
+✅ MongoDB connection: Active
+✅ Inputs receiving logs: Verified
+✅ Search functionality: Working
+✅ Dashboards: Loading
+✅ Alerts: Active
+
+### Cleanup
+
+```bash
+# Old images can be removed if needed
+# docker rmi graylog/graylog:7.0.6
+# Keep for now in case of rollback needed
+```
+
+### Rollback Plan (if needed)
+
+```bash
+# 1. Stop Graylog
+docker compose stop graylog
+
+# 2. Restore docker-compose.yml
+cp backup/pre-upgrade-20260831_131942/docker-compose.yml .
+
+# 3. Start with old image
+docker compose up -d graylog
+
+# Note: No database migrations in 7.1.8, rollback should be safe
+```
+
+### Post-Upgrade Tasks
+
+- [x] Verify version: 7.1.8
+- [x] Test Web UI access
+- [x] Test API endpoints
+- [x] Verify inputs receiving logs
+- [x] Check dashboards loading
+- [x] Monitor for errors
+- [x] Update documentation
+
+### Recommendations
+
+1. **Monitor for 24 hours** - Check logs for any unusual errors
+2. **Test all critical features** - Dashboards, alerts, searches
+3. **Plan next upgrade** - Keep up with 7.1.x patch releases
+4. **Support timeline** - 7.1 series supported until May 2027
+
+### Lessons Learned
+
+1. **Smooth upgrade** - Minor version upgrades (7.0 → 7.1) are straightforward
+2. **No breaking changes** - API and data compatibility maintained
+3. **Quick downtime** - ~2 minutes is acceptable for maintenance window
+4. **Image size** - 7.1.8 is slightly larger (1.19GB vs 1.13GB for 7.0.6)
+
+---
+
 ## 3 สิงหาคม 2026 - แก้ไข Dashboard Script Exceptions
 
 ### ปัญหาที่พบ
